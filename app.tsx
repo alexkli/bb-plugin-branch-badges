@@ -88,6 +88,7 @@ const pullRequestSchema = z.object({
   number: z.number(),
   title: z.string(),
   url: z.string(),
+  headRefName: z.string(),
   state: z.enum(["draft", "open", "merged", "closed"]),
   attention: z.string(),
   checks: z.object({
@@ -127,7 +128,7 @@ interface GitData {
   settings: Settings;
   /** Live branch per environment id; missing while loading or for non-git environments. */
   branches: Record<string, GitBranch>;
-  /** The current branch's PR per environment id; missing when there is none. */
+  /** What bb--github-pr-status reports per environment id; may be stale, see currentPullRequest. */
   pullRequests: Record<string, PullRequest>;
 }
 
@@ -139,7 +140,8 @@ function useGitData({ threads }: DataInput): GitData {
     contract: gitContract,
     method: "status",
     keys,
-    enabled: settings.showBranch && keys.length > 0,
+    // The PR item needs the live branch too, to drop a PR for another branch.
+    enabled: (settings.showBranch || settings.showPullRequest) && keys.length > 0,
     select: (rows) => {
       const result: Record<string, GitBranch> = {};
       for (const [id, row] of Object.entries(rows)) {
@@ -166,17 +168,50 @@ function useGitData({ threads }: DataInput): GitData {
   return { settings, branches: branches ?? {}, pullRequests: pullRequests ?? {} };
 }
 
+/** Git's live answer for the thread's environment; undefined while loading or for non-git environments. */
+function gitBranch(thread: PluginSidebarThread, data: GitData): GitBranch | undefined {
+  const environmentId = thread.environment?.id;
+  return environmentId ? data.branches[environmentId] : undefined;
+}
+
+/**
+ * The checked-out branch: git's live answer, else what bb recorded for the
+ * environment while git has not answered or the machine is offline. Null for
+ * a detached HEAD or when nothing is known.
+ */
+function currentBranch(thread: PluginSidebarThread, data: GitData): string | null {
+  const git = gitBranch(thread, data);
+  return git ? git.current : (thread.environment?.branchName ?? null);
+}
+
 /** The branch to show, or null when it is unknown, hidden, or turned off. */
 function visibleBranch(thread: PluginSidebarThread, data: GitData): string | null {
   if (!data.settings.showBranch) return null;
-  const environmentId = thread.environment?.id;
-  const git = environmentId ? data.branches[environmentId] : undefined;
-  // Prefer git's live answer; fall back to what bb recorded for the
-  // environment while git has not answered or the machine is offline.
-  const branch = git ? git.current : (thread.environment?.branchName ?? null);
+  const git = gitBranch(thread, data);
+  const branch = currentBranch(thread, data);
   if (!branch) return null;
   if (data.settings.hideDefaultBranch && git && branch === git.defaultBranch) return null;
   return branch;
+}
+
+type PullRequestView =
+  | { kind: "none" }
+  /** bb reported a PR, but for a branch other than the checked-out one. */
+  | { kind: "stale" }
+  | { kind: "current"; pullRequest: PullRequest };
+
+/**
+ * The PR to show for a thread. bb--github-pr-status keeps an environment's
+ * PR after its branch changes: switch a checkout back to main once its PR
+ * merged and it still reports that PR, as do new threads on the checkout.
+ * Show a PR only when its head is the branch checked out now.
+ */
+function currentPullRequest(thread: PluginSidebarThread, data: GitData): PullRequestView {
+  const environmentId = thread.environment?.id;
+  const pr = data.settings.showPullRequest && environmentId ? data.pullRequests[environmentId] : undefined;
+  if (!pr) return { kind: "none" };
+  if (pr.headRefName !== currentBranch(thread, data)) return { kind: "stale" };
+  return { kind: "current", pullRequest: pr };
 }
 
 // bb's theme tokens, the same ones its own PR badge uses, so custom palettes apply.
@@ -242,10 +277,11 @@ function describe(pr: PullRequest): string {
 //   ⑂ feature-x          no PR: a muted branch icon
 
 function GitItem({ thread, data }: ItemProps<GitData>) {
-  const environmentId = thread.environment?.id;
   const branch = visibleBranch(thread, data);
-  const pr = data.settings.showPullRequest && environmentId ? data.pullRequests[environmentId] : undefined;
-  if (!branch && !pr) return null;
+  const view = currentPullRequest(thread, data);
+  const pr = view.kind === "current" ? view.pullRequest : undefined;
+  // bb's own badge shows the stale PR too; the marker hides it (see below).
+  if (!branch && !pr) return view.kind === "stale" ? <span hidden {...{ [PR_ITEM_ATTRIBUTE]: "", [STALE_ONLY_ATTRIBUTE]: "" }} /> : null;
 
   const style = pr ? STATE_STYLE[pr.state] : { icon: "GitBranch", className: MUTED };
   const glyph = pr && (pr.state === "open" || pr.state === "draft") ? attentionGlyph(pr.attention) : null;
@@ -256,8 +292,8 @@ function GitItem({ thread, data }: ItemProps<GitData>) {
   ]
     .filter(Boolean)
     .join("\n");
-  // Marks rows where this item shows a PR, so the style below can hide bb's own badge there.
-  const marker = pr ? { [PR_ITEM_ATTRIBUTE]: "" } : {};
+  // Marks rows where this item stands in for bb's PR badge, so the style below hides that badge.
+  const marker = view.kind === "none" ? {} : { [PR_ITEM_ATTRIBUTE]: "" };
 
   return (
     <span className="inline-flex min-w-0 max-w-[18rem] items-center gap-1" title={tooltip} {...marker}>
@@ -279,15 +315,31 @@ function GitItem({ thread, data }: ItemProps<GitData>) {
 // Replacing bb's own PR badge
 //
 // bb's GitHub PR Status plugin draws its PR badge on the same line and has no
-// setting to hide it. This style hides it only on rows where our PR item
-// rendered, so a row without our item (setting off, no data yet, or a crash)
-// still shows bb's badge. It relies on bb's markup: each item sits in a
-// `[data-bb-plugin="<id>"]` wrapper directly inside `[data-thread-row-metadata]`.
+// setting to hide it. This style hides it only on rows where our item stands
+// in for it (it shows the PR, or knows the PR is stale), so a row without our
+// item (setting off, no data yet, or a crash) still shows bb's badge. It relies
+// on bb's markup: each item sits in a `[data-bb-plugin-root]` wrapper
+// with `data-bb-plugin="<id>"` directly inside `[data-thread-row-metadata]`,
+// and the row pads itself while the line has `data-has-items`.
+//
+// When the PR is stale and the branch is hidden, our item is only a hidden
+// marker, yet bb still counts the line as having items (bb's own badge is
+// there). The last two rules hide that otherwise empty line with its wrapper
+// span and give the row back its padding without the line (`py-1` in bb's
+// thread list, which nests the line as row span > wrapper span > line).
 
 const PR_ITEM_ATTRIBUTE = "data-thread-badges-pull-request";
+const STALE_ONLY_ATTRIBUTE = "data-thread-badges-stale-only";
+const EMPTY_LINE = `[data-thread-row-metadata]:has([${STALE_ONLY_ATTRIBUTE}]):not(:has(> [data-bb-plugin-root]:not([data-bb-plugin="bb--github-pr-status"]):not(:has([${STALE_ONLY_ATTRIBUTE}])):not(:empty)))`;
 const HIDE_BUILT_IN_BADGE_CSS = `
 [data-thread-row-metadata]:has([${PR_ITEM_ATTRIBUTE}]) > [data-bb-plugin="bb--github-pr-status"] {
   display: none !important;
+}
+${EMPTY_LINE}, :has(> ${EMPTY_LINE}) {
+  display: none !important;
+}
+:has(> * > ${EMPTY_LINE}) {
+  padding-block: calc(var(--spacing) * 1) !important;
 }`;
 
 function hideBuiltInBadge() {

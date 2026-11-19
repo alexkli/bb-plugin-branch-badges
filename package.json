@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-thread-badges",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Show each thread's git branch and pull request status under its title in the sidebar.",
   "keywords": [
     "bb-plugin",
