@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-thread-badges",
-  "version": "0.1.1",
-  "description": "Show each thread's git branch and pull request status under its title in the sidebar.",
+  "version": "1.0.0",
+  "description": "See each thread's git branch and pull request status under its title in the sidebar. The pull request icon is colored by state, with a glyph for failing checks, running checks or ready to merge. Needs bb's thread row metadata experiment turned on.",
   "keywords": [
     "bb-plugin",
     "git",
@@ -20,9 +20,14 @@
     "bb": ">=0.49",
     "bbPluginSdk": ">=0.6.132"
   },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test badges.test.ts",
+    "build": "bb plugin build"
+  },
   "bb": {
     "name": "Thread Badges",
-    "description": "Show each thread's git branch and pull request status under its title in the sidebar.",
+    "description": "See each thread's git branch and pull request status under its title in the sidebar. The pull request icon is colored by state, with a glyph for failing checks, running checks or ready to merge. Needs bb's thread row metadata experiment turned on.",
     "branding": {
       "icon": "GitBranch"
     },

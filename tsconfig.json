@@ -18,10 +18,13 @@
       ]
     },
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": false
   },
   "include": [
     "server.ts",
-    "app.tsx"
+    "app.tsx",
+    "badges.ts",
+    "badges.test.ts"
   ]
 }
