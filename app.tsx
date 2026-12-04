@@ -1,4 +1,4 @@
-// bb-plugin-thread-badges — frontend entry.
+// bb-plugin-branch-badges — frontend entry.
 //
 // Adds an item to the metadata line under each sidebar thread title: the
 // git branch and its pull request. Each item is one
@@ -198,8 +198,8 @@ function GitItem({ thread, data }: ItemProps<GitData>) {
 // span and give the row back its padding without the line (`py-1` in bb's
 // thread list, which nests the line as row span > wrapper span > line).
 
-const PR_ITEM_ATTRIBUTE = "data-thread-badges-pull-request";
-const STALE_ONLY_ATTRIBUTE = "data-thread-badges-stale-only";
+const PR_ITEM_ATTRIBUTE = "data-branch-badges-pull-request";
+const STALE_ONLY_ATTRIBUTE = "data-branch-badges-stale-only";
 const EMPTY_LINE = `[data-thread-row-metadata]:has([${STALE_ONLY_ATTRIBUTE}]):not(:has(> [data-bb-plugin-root]:not([data-bb-plugin="bb--github-pr-status"]):not(:has([${STALE_ONLY_ATTRIBUTE}])):not(:empty)))`;
 const HIDE_BUILT_IN_BADGE_CSS = `
 [data-thread-row-metadata]:has([${PR_ITEM_ATTRIBUTE}]) > [data-bb-plugin="bb--github-pr-status"] {

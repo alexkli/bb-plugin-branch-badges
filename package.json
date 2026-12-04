@@ -1,6 +1,6 @@
 {
-  "name": "bb-plugin-thread-badges",
-  "version": "1.0.0",
+  "name": "bb-plugin-branch-badges",
+  "version": "1.1.0",
   "description": "See each thread's git branch and pull request status under its title in the sidebar. The pull request icon is colored by state, with a glyph for failing checks, running checks or ready to merge. Needs bb's thread row metadata experiment turned on.",
   "keywords": [
     "bb-plugin",
@@ -13,7 +13,7 @@
   "author": "Alexander Klimetschek",
   "repository": {
     "type": "git",
-    "url": "https://github.com/alexkli/bb-plugin-thread-badges.git"
+    "url": "https://github.com/alexkli/bb-plugin-branch-badges.git"
   },
   "type": "module",
   "engines": {
@@ -26,7 +26,7 @@
     "build": "bb plugin build"
   },
   "bb": {
-    "name": "Thread Badges",
+    "name": "Branch Badges",
     "description": "See each thread's git branch and pull request status under its title in the sidebar. The pull request icon is colored by state, with a glyph for failing checks, running checks or ready to merge. Needs bb's thread row metadata experiment turned on.",
     "branding": {
       "icon": "GitBranch"
@@ -34,6 +34,12 @@
     "server": "./server.ts",
     "app": "./app.tsx",
     "skills": []
+  },
+  "bbMarketplace": {
+    "category": "thread-management",
+    "screenshots": [
+      "./docs/marketplace-screenshot.png"
+    ]
   },
   "dependencies": {
     "zod": "^4.6.5"

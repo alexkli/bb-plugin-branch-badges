@@ -1,4 +1,4 @@
-// Pure logic for bb-plugin-thread-badges (no React or SDK runtime imports so
+// Pure logic for bb-plugin-branch-badges (no React or SDK runtime imports so
 // it can be tested directly with `node --test`).
 
 export interface Settings {
