@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-branch-badges",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "See each thread's git branch and pull request status under its title in the sidebar. The pull request icon is colored by state, with a glyph for failing checks, running checks or ready to merge. Needs bb's thread row metadata experiment turned on.",
   "keywords": [
     "bb-plugin",
@@ -10,7 +10,10 @@
     "sidebar"
   ],
   "license": "MIT",
-  "author": "Alexander Klimetschek",
+  "author": {
+    "name": "Alexander Klimetschek",
+    "url": "https://github.com/alexkli"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/alexkli/bb-plugin-branch-badges.git"
